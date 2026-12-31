@@ -1,10 +1,11 @@
-use crate::engine::data_plane::structural::pipeline_type_traits::{Sharable, True};
+use crate::engine::data_plane::structural::pipeline_type_traits::{SharableCopy, True};
 use num::Num;
 use crate::engine::data_plane::communication_layer::data_management::BufferArray;
 use crate::engine::data_plane::structural::generic_node_operation::PipelineNodeOp;
 
+
 pub struct OverlapSaveBreaker<
-    T: Num + Sharable,
+    T: Num + SharableCopy + Copy,
     const INPUT_SIZE: usize,
     const OVERLAPPING_BLOCK_SIZE: usize,
     const NON_OVERLAPPING_BLOCK_SIZE: usize,
@@ -12,16 +13,14 @@ pub struct OverlapSaveBreaker<
     const UNPADDED_FILTER_SIZE: usize,
 > where
     [(); (INPUT_SIZE / NON_OVERLAPPING_BLOCK_SIZE == NUM_CHUNKS) as usize ]: True,
-    [(); {
-        (NON_OVERLAPPING_BLOCK_SIZE <= OVERLAPPING_BLOCK_SIZE - NON_OVERLAPPING_BLOCK_SIZE + 1)
-            as usize
-    }]: True,
+    [(); (2 * NON_OVERLAPPING_BLOCK_SIZE <= OVERLAPPING_BLOCK_SIZE + 1) as usize]: True,
+    [(); { OVERLAPPING_BLOCK_SIZE - NON_OVERLAPPING_BLOCK_SIZE }]:
 {
     internal_buffer: BufferArray<BufferArray<T, OVERLAPPING_BLOCK_SIZE>, NUM_CHUNKS>,
     overlap_buffer: BufferArray<T, { OVERLAPPING_BLOCK_SIZE - NON_OVERLAPPING_BLOCK_SIZE }>,
 }
 impl<
-        T: Num + Sharable,
+        T: Num + SharableCopy + Copy,
         const INPUT_SIZE: usize, // the total size of the input block
         const OVERLAPPING_BLOCK_SIZE: usize, // equal to the FFT size, padded filter size
         const NON_OVERLAPPING_BLOCK_SIZE: usize, // the number of new samples per output block
@@ -38,10 +37,8 @@ impl<
     >
 where
     [(); (INPUT_SIZE / NON_OVERLAPPING_BLOCK_SIZE == NUM_CHUNKS) as usize ]: True,
-    [(); {
-        (NON_OVERLAPPING_BLOCK_SIZE <= OVERLAPPING_BLOCK_SIZE - NON_OVERLAPPING_BLOCK_SIZE + 1)
-            as usize
-    }]: True,
+    [(); (2 * NON_OVERLAPPING_BLOCK_SIZE <= OVERLAPPING_BLOCK_SIZE + 1) as usize]: True,
+    [(); { OVERLAPPING_BLOCK_SIZE - NON_OVERLAPPING_BLOCK_SIZE }]:
 {
     pub fn new() -> Self {
         assert!(
@@ -56,7 +53,12 @@ where
 }
 
 impl<
-        T: Num + Sharable,
+    T: Num + SharableCopy
+    zz
+> Send for OverlapSaveBreaker<T, INPUT_SIZE, OVERLAPPING_BLOCK_SIZE, NON_OVERLAPPING_BLOCK_SIZE, NUM_CHUNKS, UNPADDED_FILTER_SIZE> {}
+
+impl<
+        T: Num + SharableCopy,
         const INPUT_SIZE: usize,
         const OVERLAPPING_BLOCK_SIZE: usize,
         const NON_OVERLAPPING_BLOCK_SIZE: usize,
@@ -77,16 +79,14 @@ impl<
         UNPADDED_FILTER_SIZE,
     >
 where
-    [(); (INPUT_SIZE / NON_OVERLAPPING_BLOCK_SIZE == NUM_CHUNKS) as usize]: True,
-    [(); {
-        (NON_OVERLAPPING_BLOCK_SIZE <= OVERLAPPING_BLOCK_SIZE - NON_OVERLAPPING_BLOCK_SIZE + 1)
-            as usize
-    }]: True, T: Copy
+    [(); (INPUT_SIZE / NON_OVERLAPPING_BLOCK_SIZE == NUM_CHUNKS) as usize ]: True,
+    [(); (2 * NON_OVERLAPPING_BLOCK_SIZE <= OVERLAPPING_BLOCK_SIZE + 1) as usize]: True,
+    [(); { OVERLAPPING_BLOCK_SIZE - NON_OVERLAPPING_BLOCK_SIZE }]:
 {
     fn run_cpu(
         &mut self,
         input: &mut [BufferArray<T, INPUT_SIZE>; 1],
-        output: &mut 
+        output: &mut
             BufferArray<BufferArray<T, { OVERLAPPING_BLOCK_SIZE }>, { NUM_CHUNKS }>,
     ) -> Result<(), ()> {
         let size = input[0].read().len();
@@ -118,10 +118,7 @@ pub struct OverlapSaveCombiner<
     const UNPADDED_FILTER_SIZE: usize, // the size of the unpadded filter, the filter size minus however many 0 coefficients are added
 > where
     [(); (INPUT_SIZE / NON_OVERLAPPING_BLOCK_SIZE == NUM_CHUNKS) as usize ]: True,
-    [(); {
-        (NON_OVERLAPPING_BLOCK_SIZE <= OVERLAPPING_BLOCK_SIZE - NON_OVERLAPPING_BLOCK_SIZE + 1)
-            as usize
-    }]: True, {}
+    [(); (2 * NON_OVERLAPPING_BLOCK_SIZE <= OVERLAPPING_BLOCK_SIZE + 1) as usize]: True, {}
 
 impl<
         const INPUT_SIZE: usize,                 // the total size of the input block
@@ -139,10 +136,7 @@ impl<
     >
 where
     [(); (INPUT_SIZE / NON_OVERLAPPING_BLOCK_SIZE == NUM_CHUNKS) as usize ]: True,
-    [(); {
-        (NON_OVERLAPPING_BLOCK_SIZE <= OVERLAPPING_BLOCK_SIZE - NON_OVERLAPPING_BLOCK_SIZE + 1)
-            as usize
-    }]: True,
+    [(); (2 * NON_OVERLAPPING_BLOCK_SIZE <= OVERLAPPING_BLOCK_SIZE + 1) as usize]: True,
 {
     pub fn new() -> Self {
         Self {}
@@ -150,7 +144,7 @@ where
 }
 
 impl<
-        T: Num + Sharable,
+        T: Num + SharableCopy,
         const INPUT_SIZE: usize, // the total size of the input block
         const OVERLAPPING_BLOCK_SIZE: usize, // equal to the FFT size, padded filter size
         const NON_OVERLAPPING_BLOCK_SIZE: usize, // the number of new samples per output block
@@ -171,10 +165,7 @@ impl<
     >
 where
     [(); (INPUT_SIZE / NON_OVERLAPPING_BLOCK_SIZE == NUM_CHUNKS) as usize ]: True,
-    [(); {
-        (NON_OVERLAPPING_BLOCK_SIZE <= OVERLAPPING_BLOCK_SIZE - NON_OVERLAPPING_BLOCK_SIZE + 1)
-            as usize
-    }]: True,
+    [(); (2 * NON_OVERLAPPING_BLOCK_SIZE <= OVERLAPPING_BLOCK_SIZE + 1) as usize]: True,
 {
     fn run_cpu(
         &mut self,
@@ -206,7 +197,7 @@ where
 /// - `NUM_CHUNKS`: The number of chunks to split the input signal into.
 /// - `UNPADDED_FILTER_SIZE`: The size of the unpadded filter.
 pub fn generate_overlap_save_steps<
-    T: Num + Sharable,
+    T: Num + SharableCopy,
     const INPUT_SIZE: usize,
     const OVERLAPPING_BLOCK_SIZE: usize,
     const NON_OVERLAPPING_BLOCK_SIZE: usize,
@@ -230,11 +221,9 @@ pub fn generate_overlap_save_steps<
     >,
 )
 where
-    [(); (INPUT_SIZE / NON_OVERLAPPING_BLOCK_SIZE == NUM_CHUNKS) as usize]: True,
-    [(); {
-        (NON_OVERLAPPING_BLOCK_SIZE <= OVERLAPPING_BLOCK_SIZE - NON_OVERLAPPING_BLOCK_SIZE + 1)
-            as usize
-    }]: True,
+    [(); (INPUT_SIZE / NON_OVERLAPPING_BLOCK_SIZE == NUM_CHUNKS) as usize ]: True,
+    [(); (2 * NON_OVERLAPPING_BLOCK_SIZE <= OVERLAPPING_BLOCK_SIZE + 1) as usize]: True,
+    [(); { OVERLAPPING_BLOCK_SIZE - NON_OVERLAPPING_BLOCK_SIZE }]:
 {
     (OverlapSaveBreaker::new(), OverlapSaveCombiner::new())
 }

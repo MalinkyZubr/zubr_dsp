@@ -31,7 +31,7 @@ pub fn audio_gui() -> Result<(), String> {
         // io::stdin()
         //     .read_line(&mut input)
         //     .expect("Failed to read line");
-        input = String::from("/home/malinkyzubr/Documents/test.mp3");
+        input = String::from("/home/malinkyzubr/Documents/zubr_dsp/assets/test.mp3");
 
         let mut source: UnfinishedNodeBuilder<_, _, 0, 1> = UnfinishedNodeBuilder::<(), i32, 0, 1>::add_pipeline_source(
             "audio_source".to_string(),
